@@ -1,0 +1,1070 @@
+
+<!DOCTYPE html>
+<html>
+	<head>
+		<meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+		<title>plinko: Go Coverage Report</title>
+		<style>
+			body {
+				background: black;
+				color: rgb(80, 80, 80);
+			}
+			body, pre, #legend span {
+				font-family: Menlo, monospace;
+				font-weight: bold;
+			}
+			#topbar {
+				background: black;
+				position: fixed;
+				top: 0; left: 0; right: 0;
+				height: 42px;
+				border-bottom: 1px solid rgb(80, 80, 80);
+			}
+			#content {
+				margin-top: 50px;
+			}
+			#nav, #legend {
+				float: left;
+				margin-left: 10px;
+			}
+			#legend {
+				margin-top: 12px;
+			}
+			#nav {
+				margin-top: 10px;
+			}
+			#legend span {
+				margin: 0 5px;
+			}
+			.cov0 { color: rgb(192, 0, 0) }
+.cov1 { color: rgb(128, 128, 128) }
+.cov2 { color: rgb(116, 140, 131) }
+.cov3 { color: rgb(104, 152, 134) }
+.cov4 { color: rgb(92, 164, 137) }
+.cov5 { color: rgb(80, 176, 140) }
+.cov6 { color: rgb(68, 188, 143) }
+.cov7 { color: rgb(56, 200, 146) }
+.cov8 { color: rgb(44, 212, 149) }
+.cov9 { color: rgb(32, 224, 152) }
+.cov10 { color: rgb(20, 236, 155) }
+
+		</style>
+	</head>
+	<body>
+		<div id="topbar">
+			<div id="nav">
+				<select id="files">
+				
+				<option value="file0">github.com/raishey/plinko/errors.go (100.0%)</option>
+				
+				<option value="file1">github.com/raishey/plinko/internal/composition/composition.go (100.0%)</option>
+				
+				<option value="file2">github.com/raishey/plinko/internal/renderers/dot.go (88.9%)</option>
+				
+				<option value="file3">github.com/raishey/plinko/internal/renderers/uml.go (100.0%)</option>
+				
+				<option value="file4">github.com/raishey/plinko/internal/renderers/wrapper.go (100.0%)</option>
+				
+				<option value="file5">github.com/raishey/plinko/internal/runtime/compiler.go (91.7%)</option>
+				
+				<option value="file6">github.com/raishey/plinko/internal/runtime/internal.go (89.3%)</option>
+				
+				<option value="file7">github.com/raishey/plinko/internal/runtime/trigger.go (100.0%)</option>
+				
+				<option value="file8">github.com/raishey/plinko/internal/sideeffects/dispatch.go (100.0%)</option>
+				
+				</select>
+			</div>
+			<div id="legend">
+				<span>not tracked</span>
+			
+				<span class="cov0">not covered</span>
+				<span class="cov8">covered</span>
+			
+			</div>
+		</div>
+		<div id="content">
+		
+		<pre class="file" id="file0" style="display: none">/*
+- This source code is licensed under the MIT license found in the
+- LICENSE file in the root directory of this source tree.
+*/
+
+package plinko
+
+import "fmt"
+
+type PlinkoStateError struct {
+        State
+        ErrorMessage string
+}
+
+func (e *PlinkoStateError) Error() string <span class="cov8" title="1">{
+        return e.ErrorMessage
+}</span>
+
+func CreatePlinkoStateError(state State, errorMessage string) error <span class="cov8" title="1">{
+        return &amp;PlinkoStateError{
+                State:        state,
+                ErrorMessage: errorMessage,
+        }
+}</span>
+
+type PlinkoTriggerError struct {
+        Trigger
+        ErrorMessage string
+}
+
+func (e *PlinkoTriggerError) Error() string <span class="cov8" title="1">{
+        return e.ErrorMessage
+}</span>
+
+func CreatePlinkoTriggerError(trigger Trigger, errorMessage string) error <span class="cov8" title="1">{
+        return &amp;PlinkoTriggerError{
+                Trigger:      trigger,
+                ErrorMessage: errorMessage,
+        }
+}</span>
+
+type PlinkoPanicError struct {
+        TransitionInfo
+        StepNumber        int
+        StepName          string
+        InnerError        error
+        UnknownInnerError interface{}
+        Stack             string
+}
+
+func (ce *PlinkoPanicError) Error() string <span class="cov8" title="1">{
+        return fmt.Sprintf("%+v", *ce)
+}</span>
+
+func CreatePlinkoPanicError(pn interface{}, t TransitionInfo, step int, name string, stack string) error <span class="cov8" title="1">{
+        if err, ok := pn.(error); ok </span><span class="cov8" title="1">{
+                return &amp;PlinkoPanicError{
+                        TransitionInfo: t,
+                        StepNumber:     step,
+                        StepName:       name,
+                        InnerError:     err,
+                        Stack:          stack,
+                }
+        }</span>
+
+        <span class="cov8" title="1">return &amp;PlinkoPanicError{
+                TransitionInfo:    t,
+                StepNumber:        step,
+                StepName:          name,
+                UnknownInnerError: pn,
+                Stack:             stack,
+        }</span>
+}
+</pre>
+		
+		<pre class="file" id="file1" style="display: none">/**
+ * This source code is licensed under the MIT license found in the
+ * LICENSE file in the root directory of this source tree.
+ */
+
+package composition
+
+import (
+        "context"
+        "runtime/debug"
+
+        "github.com/raishey/plinko"
+        "github.com/raishey/plinko/internal/sideeffects"
+)
+
+type ChainedFunctionCall struct {
+        Predicate plinko.Predicate
+        Operation plinko.Operation
+        Config    plinko.OperationConfig
+}
+
+type ChainedErrorCall struct {
+        ErrorOperation plinko.ErrorOperation
+        Config         plinko.OperationConfig
+}
+
+type CallbackDefinitions struct {
+        OnEntryFn []ChainedFunctionCall
+        OnExitFn  []ChainedFunctionCall
+        OnErrorFn []ChainedErrorCall
+
+        EntryFunctionChain []string
+        ExitFunctionChain  []string
+}
+
+func (cd *CallbackDefinitions) AddError(errorOperation plinko.ErrorOperation, cfg plinko.OperationConfig) *CallbackDefinitions <span class="cov8" title="1">{
+        cd.OnErrorFn = append(cd.OnErrorFn, ChainedErrorCall{
+                ErrorOperation: errorOperation,
+                Config:         cfg,
+        })
+
+        return cd
+}</span>
+
+func (cd *CallbackDefinitions) AddEntry(predicate plinko.Predicate, operation plinko.Operation, cfg plinko.OperationConfig) *CallbackDefinitions <span class="cov8" title="1">{
+
+        cd.OnEntryFn = append(cd.OnEntryFn, ChainedFunctionCall{
+                Predicate: predicate,
+                Operation: operation,
+                Config:    cfg,
+        })
+
+        return cd
+
+}</span>
+
+func (cd *CallbackDefinitions) AddExit(predicate plinko.Predicate, operation plinko.Operation, cfg plinko.OperationConfig) *CallbackDefinitions <span class="cov8" title="1">{
+
+        cd.OnExitFn = append(cd.OnExitFn, ChainedFunctionCall{
+                Predicate: predicate,
+                Operation: operation,
+                Config:    cfg,
+        })
+
+        return cd
+}</span>
+
+func executeChain(ctx context.Context, funcs []ChainedFunctionCall, p plinko.Payload, t plinko.TransitionInfo) (retPayload plinko.Payload, err error) <span class="cov8" title="1">{
+        var stepName string
+        step := 0
+        defer func() </span><span class="cov8" title="1">{
+                if err1 := recover(); err1 != nil </span><span class="cov8" title="1">{
+                        stack := string(debug.Stack())
+                        retPayload = p
+                        err = plinko.CreatePlinkoPanicError(err1, t, step, stepName, stack)
+                }</span>
+        }()
+
+        <span class="cov8" title="1">if len(funcs) &gt; 0 </span><span class="cov8" title="1">{
+                for _, fn := range funcs </span><span class="cov8" title="1">{
+                        stepName = fn.Config.Name
+                        if fn.Predicate != nil </span><span class="cov8" title="1">{
+                                if err = fn.Predicate(ctx, p, t); err != nil </span><span class="cov8" title="1">{
+                                        // in this case, the predicate failed meaning the function should not be executed.
+                                        continue</span>
+                                }
+                        }
+                        <span class="cov8" title="1">var e error
+                        p, e = fn.Operation(ctx, p, t)
+                        step++
+                        if e != nil </span><span class="cov8" title="1">{
+                                return p, e
+                        }</span>
+                }
+        }
+
+        <span class="cov8" title="1">return p, nil</span>
+
+}
+
+func executeErrorChain(ctx context.Context, funcs []ChainedErrorCall, p plinko.Payload, t *sideeffects.TransitionDef, err error) (retPayload plinko.Payload, retTd *sideeffects.TransitionDef, retErr error) <span class="cov8" title="1">{
+        var stepName string
+        step := 0
+        defer func() </span><span class="cov8" title="1">{
+                if err1 := recover(); err1 != nil </span><span class="cov8" title="1">{
+                        stack := string(debug.Stack())
+                        retPayload = p
+                        retTd = t
+                        retErr = plinko.CreatePlinkoPanicError(err1, t, step, stepName, stack)
+                }</span>
+        }()
+
+        <span class="cov8" title="1">if len(funcs) &gt; 0 </span><span class="cov8" title="1">{
+                for _, fn := range funcs </span><span class="cov8" title="1">{
+                        stepName = fn.Config.Name
+                        var e error
+                        p, e = fn.ErrorOperation(ctx, p, t, err)
+
+                        if e != nil </span><span class="cov8" title="1">{
+                                return p, t, e
+                        }</span>
+                }
+        }
+
+        <span class="cov8" title="1">return p, t, err</span>
+}
+
+func (cd *CallbackDefinitions) ExecuteExitChain(ctx context.Context, p plinko.Payload, t plinko.TransitionInfo) (plinko.Payload, error) <span class="cov8" title="1">{
+        return executeChain(ctx, cd.OnExitFn, p, t)
+}</span>
+
+func (cd *CallbackDefinitions) ExecuteEntryChain(ctx context.Context, p plinko.Payload, t plinko.TransitionInfo) (plinko.Payload, error) <span class="cov8" title="1">{
+        return executeChain(ctx, cd.OnEntryFn, p, t)
+}</span>
+
+func (cd *CallbackDefinitions) ExecuteErrorChain(ctx context.Context, p plinko.Payload, t *sideeffects.TransitionDef, err error, elapsedMilliseconds int64) (plinko.Payload, *sideeffects.TransitionDef, error) <span class="cov8" title="1">{
+        p, mt, err := executeErrorChain(ctx, cd.OnErrorFn, p, t, err)
+
+        return p, mt, err
+}</span>
+</pre>
+		
+		<pre class="file" id="file2" style="display: none">/**
+ * This source code is licensed under the MIT license found in the
+ * LICENSE file in the root directory of this source tree.
+ */
+
+package renderers
+
+import (
+        "fmt"
+        "io"
+        "os/exec"
+
+        "github.com/raishey/plinko"
+)
+
+type Dot struct {
+        *writeWrapper
+        style dotStylesheet
+}
+
+func NewDot(w io.Writer) *Dot <span class="cov8" title="1">{
+        return &amp;Dot{
+                writeWrapper: &amp;writeWrapper{writer: w},
+                style:        defaultDotStyle,
+        }
+}</span>
+
+func (d *Dot) Render(graph plinko.Graph) error <span class="cov8" title="1">{
+        d.beginGraph()
+        graph.Nodes(func(state plinko.State, info plinko.StateConfig) </span><span class="cov8" title="1">{
+                d.node(string(state), info.Name, info.Description)
+        }</span>)
+        <span class="cov8" title="1">graph.Edges(func(state, destinationState plinko.State, name plinko.Trigger) </span><span class="cov8" title="1">{
+                d.edge(string(state), string(destinationState), string(name))
+        }</span>)
+        <span class="cov8" title="1">d.endGraph()
+        return d.err</span>
+}
+
+func (d *Dot) beginGraph() <span class="cov8" title="1">{
+        d.write([]byte("digraph {\n"))
+        d.write([]byte(d.style.graphHeader))
+        d.write([]byte(d.style.defaults.graph))
+        d.write([]byte(d.style.defaults.node))
+        d.write([]byte(d.style.defaults.edge))
+}</span>
+
+func (d *Dot) endGraph() <span class="cov8" title="1">{
+        d.write([]byte("}\n"))
+}</span>
+
+func (d *Dot) edge(a, b, label string) <span class="cov8" title="1">{
+        d.write([]byte(fmt.Sprintf(d.style.templates.edge, a, b, label)))
+}</span>
+
+func (d *Dot) node(name, label, description string) <span class="cov8" title="1">{
+        d.write([]byte(fmt.Sprintf(d.style.templates.node, name, label, description)))
+}</span>
+
+// DotFileToImg runs the dot command to convert a dot file into an image file
+func DotFileToImg(from, to, format string) error <span class="cov0" title="0">{
+        _, err := exec.Command("sh", "-c", "dot -T"+format+" "+from+" -o "+to).Output()
+        return err
+}</span>
+
+type dotStylesheet struct {
+        graphHeader string
+        defaults    dotDefaultStyles
+        templates   dotTemplates
+}
+
+type dotDefaultStyles struct {
+        graph string
+        node  string
+        edge  string
+}
+
+type dotTemplates struct {
+        node string
+        edge string
+}
+
+var defaultDotStyle = dotStylesheet{
+        graphHeader: `layout=fdp;
+overlap=false;
+sep=1.5;
+maxiter=2000;
+start=1251;
+`,
+        defaults: dotDefaultStyles{
+                graph: "graph [splines=\"spline\", ranksep=\"2\", nodesep=\"1\"];\n",
+                node:  "node [shape=plaintext];\n",
+                edge:  "edge [constraint=true, fontname = \"sans-serif\"];\n",
+        },
+        templates: dotTemplates{
+                node: `"%s" [label=&lt;&lt;TABLE STYLE="ROUNDED" BGCOLOR="orange" BORDER="1" CELLSPACING="0" WIDTH="20"&gt;&lt;TR&gt;&lt;TD BORDER="0"&gt;%s&lt;/TD&gt;&lt;/TR&gt;&lt;TR&gt;&lt;TD BORDER="1" SIDES="t"&gt;%s&lt;/TD&gt;&lt;/TR&gt;&lt;/TABLE&gt;&gt;];` + "\n",
+                edge: "\"%s\" -&gt; \"%s\"[label=\"%s\"];\n",
+        },
+}
+</pre>
+		
+		<pre class="file" id="file3" style="display: none">/**
+ * This source code is licensed under the MIT license found in the
+ * LICENSE file in the root directory of this source tree.
+ */
+package renderers
+
+import (
+        "fmt"
+        "io"
+
+        "github.com/raishey/plinko"
+)
+
+type UML struct {
+        *writeWrapper
+}
+
+func NewUML(w io.Writer) *UML <span class="cov8" title="1">{
+        return &amp;UML{
+                writeWrapper: &amp;writeWrapper{writer: w},
+        }
+}</span>
+
+func (d *UML) Render(graph plinko.Graph) error <span class="cov8" title="1">{
+        d.write([]byte("@startuml\n"))
+
+        firstEdge := true
+        graph.Edges(func(state, destinationState plinko.State, name plinko.Trigger) </span><span class="cov8" title="1">{
+                if firstEdge </span><span class="cov8" title="1">{
+                        d.write([]byte(fmt.Sprintf("[*] -&gt; %s \n", state)))
+                        firstEdge = false
+                }</span>
+                <span class="cov8" title="1">d.write([]byte(fmt.Sprintf("%s --&gt; %s : %s\n", state, destinationState, name)))</span>
+        })
+
+        <span class="cov8" title="1">d.write([]byte("@enduml"))
+        return nil</span>
+}
+</pre>
+		
+		<pre class="file" id="file4" style="display: none">/**
+ * This source code is licensed under the MIT license found in the
+ * LICENSE file in the root directory of this source tree.
+ */
+package renderers
+
+import (
+        "io"
+)
+
+type writeWrapper struct {
+        writer io.Writer
+        err    error
+}
+
+func (w *writeWrapper) write(p []byte) <span class="cov8" title="1">{
+        if w.err != nil </span><span class="cov8" title="1">{
+                return
+        }</span>
+
+        <span class="cov8" title="1">_, w.err = w.writer.Write(p)</span>
+}
+</pre>
+		
+		<pre class="file" id="file5" style="display: none">/**
+ * This source code is licensed under the MIT license found in the
+ * LICENSE file in the root directory of this source tree.
+ */
+package runtime
+
+import (
+        "bytes"
+        "fmt"
+
+        "github.com/raishey/plinko"
+        "github.com/raishey/plinko/internal/renderers"
+)
+
+func (pd PlinkoDefinition) Compile() plinko.CompilerOutput <span class="cov8" title="1">{
+
+        var compilerMessages []plinko.CompilerMessage
+
+        for _, def := range pd.Abs.TriggerDefinitions </span><span class="cov8" title="1">{
+                if !findDestinationState(pd.Abs.States, def.DestinationState) </span><span class="cov8" title="1">{
+                        compilerMessages = append(compilerMessages, plinko.CompilerMessage{
+                                CompileMessage: plinko.CompileError,
+                                Message:        fmt.Sprintf("State '%s' undefined: Trigger '%s' declares a transition to this undefined state.", def.DestinationState, def.Name),
+                        })
+                }</span>
+        }
+
+        <span class="cov8" title="1">for _, def := range pd.Abs.StateDefinitions </span><span class="cov8" title="1">{
+                if len(def.Triggers) == 0 </span><span class="cov8" title="1">{
+                        compilerMessages = append(compilerMessages, plinko.CompilerMessage{
+                                CompileMessage: plinko.CompileWarning,
+                                Message:        fmt.Sprintf("State '%s' is a state without any triggers (deadend state).", def.State),
+                        })
+                }</span>
+        }
+
+        <span class="cov8" title="1">psm := plinkoStateMachine{
+                pd: pd,
+        }
+
+        co := plinko.CompilerOutput{
+                Messages:     compilerMessages,
+                StateMachine: psm,
+        }
+
+        return co</span>
+}
+
+func (pd PlinkoDefinition) RenderUml() (plinko.Uml, error) <span class="cov8" title="1">{
+        cm := pd.Compile()
+
+        for _, def := range cm.Messages </span><span class="cov8" title="1">{
+                if def.CompileMessage == plinko.CompileError </span><span class="cov8" title="1">{
+                        return "", fmt.Errorf("critical errors exist in definition")
+                }</span>
+        }
+
+        <span class="cov8" title="1">b := bytes.NewBuffer([]byte{})
+        r := renderers.NewUML(b)
+        err := pd.Render(r)
+
+        return plinko.Uml(b.String()), err</span>
+}
+
+func (pd PlinkoDefinition) Render(renderer plinko.Renderer) error <span class="cov8" title="1">{
+        return renderer.Render(pd)
+}</span>
+
+// Edges implements Edges method of the plinko.Graph interface
+func (pd PlinkoDefinition) Edges(edgeFunc func(state, destinationState plinko.State, name plinko.Trigger)) <span class="cov8" title="1">{
+        for _, sd := range pd.Abs.StateDefinitions </span><span class="cov8" title="1">{
+                for _, td := range sd.Triggers </span><span class="cov8" title="1">{
+                        edgeFunc(sd.State, td.DestinationState, td.Name)
+                }</span>
+        }
+}
+
+// Nodes implements Nodes method of the plinko.Graph interface
+func (pd PlinkoDefinition) Nodes(nodeFunc func(state plinko.State, StateConfig plinko.StateConfig)) <span class="cov0" title="0">{
+        for _, sd := range pd.Abs.StateDefinitions </span><span class="cov0" title="0">{
+                nodeFunc(sd.State, sd.info)
+        }</span>
+}
+</pre>
+		
+		<pre class="file" id="file6" style="display: none">/**
+ * This source code is licensed under the MIT license found in the
+ * LICENSE file in the root directory of this source tree.
+ */
+package runtime
+
+import (
+        "context"
+        "fmt"
+        "reflect"
+        "runtime"
+        "strings"
+
+        "github.com/raishey/plinko"
+        "github.com/raishey/plinko/internal/composition"
+        "github.com/raishey/plinko/internal/sideeffects"
+)
+
+type plinkoStateMachine struct {
+        pd PlinkoDefinition
+}
+
+type InternalStateDefinition struct {
+        State    plinko.State
+        Triggers map[plinko.Trigger]*TriggerDefinition
+        info     plinko.StateConfig
+
+        Callbacks *composition.CallbackDefinitions
+
+        Abs *AbstractSyntax
+}
+
+func (sd InternalStateDefinition) OnEntry(entryFn plinko.Operation, opts ...plinko.OperationOption) plinko.StateDefinition <span class="cov8" title="1">{
+        if opts == nil </span><span class="cov8" title="1">{
+                opts = append(opts, func(c *plinko.OperationConfig) </span><span class="cov8" title="1">{
+                        c.Name = getCallerHelper(entryFn)
+                }</span>)
+        }
+
+        <span class="cov8" title="1">sd.Callbacks.AddEntry(nil, entryFn, newOperationConfig(entryFn, opts...))
+
+        return sd</span>
+}
+
+func getCallerHelper(f interface{}) string <span class="cov8" title="1">{
+        pc := make([]uintptr, 15)
+        n := runtime.Callers(2, pc)
+        frames := runtime.CallersFrames(pc[:n])
+
+        fnName := nameOf(f)
+
+        return checkCallstack(frames, fnName)
+}</span>
+
+func checkCallstack(frames *runtime.Frames, functionName string) string <span class="cov8" title="1">{
+        if frames == nil </span><span class="cov0" title="0">{
+                return functionName
+        }</span>
+
+        <span class="cov8" title="1">for frame, more := frames.Next(); more; frame, more = frames.Next() </span><span class="cov8" title="1">{
+                list := strings.Split(frame.Function, ".")
+
+                if len(list) &gt; 0 &amp;&amp; list[len(list)-1] == functionName </span><span class="cov8" title="1">{
+                        return fmt.Sprintf("%s:%d", cleanFileName(frame.File), frame.Line)
+                }</span>
+
+        }
+
+        <span class="cov8" title="1">return functionName</span>
+}
+
+func cleanFileName(fileName string) string <span class="cov8" title="1">{
+        // don't expose the full file path, at most 2 folders down
+
+        paths := strings.Split(fileName, "/")
+
+        if paths == nil || len(paths) &lt; 3 </span><span class="cov8" title="1">{
+                return fileName
+        }</span>
+
+        <span class="cov8" title="1">return strings.Join(paths[len(paths)-3:], "/")</span>
+
+}
+
+func nameOf(f interface{}) string <span class="cov8" title="1">{
+        // as a rule of thumb for security, exposing a full package name to logs or the caller is
+        // is a threat vector.  So dropping all but the last name in the package path.
+        v := reflect.ValueOf(f)
+        if v.Kind() == reflect.Func </span><span class="cov8" title="1">{
+                if rf := runtime.FuncForPC(v.Pointer()); rf != nil </span><span class="cov8" title="1">{
+                        name := rf.Name()
+
+                        names := strings.Split(name, ".")
+
+                        if len(names) &gt; 1 </span><span class="cov8" title="1">{
+                                name = names[len(names)-1]
+
+                                if name == "func1" </span><span class="cov8" title="1">{
+                                        name = names[len(names)-2]
+                                }</span>
+                        }
+
+                        <span class="cov8" title="1">return name</span>
+                }
+        }
+        <span class="cov0" title="0">return "anonymous_function:" + v.String()</span>
+}
+
+func (sd InternalStateDefinition) OnError(errorFn plinko.ErrorOperation, opts ...plinko.OperationOption) plinko.StateDefinition <span class="cov8" title="1">{
+        sd.Callbacks.AddError(errorFn, newOperationConfig(errorFn, opts...))
+        return sd
+}</span>
+
+func (sd InternalStateDefinition) OnExit(exitFn plinko.Operation, opts ...plinko.OperationOption) plinko.StateDefinition <span class="cov8" title="1">{
+        sd.Callbacks.AddExit(nil, exitFn, newOperationConfig(exitFn, opts...))
+
+        return sd
+}</span>
+
+func (sd InternalStateDefinition) OnTriggerEntry(trigger plinko.Trigger, entryFn plinko.Operation, opts ...plinko.OperationOption) plinko.StateDefinition <span class="cov8" title="1">{
+        sd.Callbacks.AddEntry(func(_ context.Context, _ plinko.Payload, t plinko.TransitionInfo) error </span><span class="cov0" title="0">{
+                if t.GetTrigger() == trigger </span><span class="cov0" title="0">{
+                        return nil
+                }</span>
+
+                <span class="cov0" title="0">return fmt.Errorf("trigger '%s' not found for entry", trigger)</span>
+        }, entryFn, newOperationConfig(entryFn, opts...))
+
+        <span class="cov8" title="1">return sd</span>
+
+}
+
+func (sd InternalStateDefinition) OnTriggerExit(trigger plinko.Trigger, exitFn plinko.Operation, opts ...plinko.OperationOption) plinko.StateDefinition <span class="cov8" title="1">{
+        sd.Callbacks.AddExit(func(_ context.Context, _ plinko.Payload, t plinko.TransitionInfo) error </span><span class="cov0" title="0">{
+                if t.GetTrigger() == trigger </span><span class="cov0" title="0">{
+                        return nil
+                }</span>
+
+                <span class="cov0" title="0">return fmt.Errorf("trigger '%s' not found for exit", trigger)</span>
+        }, exitFn, newOperationConfig(exitFn, opts...))
+
+        <span class="cov8" title="1">return sd</span>
+}
+
+func (sd InternalStateDefinition) PermitReentry(trigger plinko.Trigger) plinko.StateDefinition <span class="cov8" title="1">{
+        addPermit(&amp;sd, trigger, sd.State, nil)
+
+        return sd
+}</span>
+
+func (sd InternalStateDefinition) PermitReentryIf(predicate plinko.Predicate, trigger plinko.Trigger) plinko.StateDefinition <span class="cov8" title="1">{
+        addPermit(&amp;sd, trigger, sd.State, predicate)
+
+        return sd
+}</span>
+
+func (sd InternalStateDefinition) Permit(trigger plinko.Trigger, destinationState plinko.State) plinko.StateDefinition <span class="cov8" title="1">{
+        addPermit(&amp;sd, trigger, destinationState, nil)
+
+        return sd
+}</span>
+
+func (sd InternalStateDefinition) PermitIf(predicate plinko.Predicate, trigger plinko.Trigger, destinationState plinko.State) plinko.StateDefinition <span class="cov8" title="1">{
+        addPermit(&amp;sd, trigger, destinationState, predicate)
+
+        return sd
+}</span>
+
+type AbstractSyntax struct {
+        States             []plinko.State
+        TriggerDefinitions []TriggerDefinition
+        StateDefinitions   []*InternalStateDefinition
+}
+
+type PlinkoDefinition struct {
+        States      *map[plinko.State]*InternalStateDefinition
+        SideEffects []sideeffects.SideEffectDefinition
+        Abs         AbstractSyntax
+}
+
+func findDestinationState(states []plinko.State, searchState plinko.State) bool <span class="cov8" title="1">{
+        for _, searchVal := range states </span><span class="cov8" title="1">{
+                if searchVal == searchState </span><span class="cov8" title="1">{
+                        return true
+                }</span>
+        }
+
+        <span class="cov8" title="1">return false</span>
+}
+
+func (pd *PlinkoDefinition) SideEffect(sideEffect plinko.SideEffect) plinko.PlinkoDefinition <span class="cov8" title="1">{
+        pd.SideEffects = append(pd.SideEffects, sideeffects.SideEffectDefinition{Filter: sideeffects.AllowAllSideEffects, SideEffect: sideEffect})
+
+        return pd
+}</span>
+
+func (pd *PlinkoDefinition) FilteredSideEffect(filter plinko.SideEffectFilter, sideEffect plinko.SideEffect) plinko.PlinkoDefinition <span class="cov8" title="1">{
+        pd.SideEffects = append(pd.SideEffects, sideeffects.SideEffectDefinition{Filter: filter, SideEffect: sideEffect})
+
+        return pd
+}</span>
+
+func (pd *PlinkoDefinition) Configure(state plinko.State, opts ...plinko.StateOption) plinko.StateDefinition <span class="cov8" title="1">{
+        if _, ok := (*pd.States)[state]; ok </span><span class="cov8" title="1">{
+                panic(fmt.Sprintf("State: %s - has already been defined, plinko configuration invalid.", state))</span>
+        }
+
+        <span class="cov8" title="1">cbd := composition.CallbackDefinitions{}
+
+        sd := InternalStateDefinition{
+                State:     state,
+                Triggers:  make(map[plinko.Trigger]*TriggerDefinition),
+                Abs:       &amp;pd.Abs,
+                Callbacks: &amp;cbd,
+                info:      newStateConfig(state, opts...),
+        }
+
+        (*pd.States)[state] = &amp;sd
+
+        pd.Abs.States = append(pd.Abs.States, state)
+        pd.Abs.StateDefinitions = append(pd.Abs.StateDefinitions, &amp;sd)
+
+        return sd</span>
+}
+
+type TriggerDefinition struct {
+        Name             plinko.Trigger
+        DestinationState plinko.State
+        Predicate        func(context.Context, plinko.Payload, plinko.TransitionInfo) error
+}
+
+type PlinkoDataStructure struct {
+        States map[plinko.State]plinko.StateDefinition
+}
+
+func addPermit(sd *InternalStateDefinition, trigger plinko.Trigger, destination plinko.State, predicate func(context.Context, plinko.Payload, plinko.TransitionInfo) error) <span class="cov8" title="1">{
+        if _, ok := sd.Triggers[trigger]; ok </span><span class="cov8" title="1">{
+                panic(fmt.Sprintf("Trigger: %s - has already been defined, plinko configuration invalid.", trigger))</span>
+        }
+
+        <span class="cov8" title="1">td := TriggerDefinition{
+                Name:             trigger,
+                DestinationState: destination,
+                Predicate:        predicate,
+        }
+
+        sd.Triggers[trigger] = &amp;td
+        sd.Abs.TriggerDefinitions = append(sd.Abs.TriggerDefinitions, td)</span>
+}
+
+func newOperationConfig(op interface{}, opts ...plinko.OperationOption) plinko.OperationConfig <span class="cov8" title="1">{
+        c := plinko.OperationConfig{
+                Name: getFunctionName(op),
+        }
+
+        for _, opt := range opts </span><span class="cov8" title="1">{
+                opt(&amp;c)
+        }</span>
+
+        <span class="cov8" title="1">return c</span>
+}
+
+func getFunctionName(i interface{}) string <span class="cov8" title="1">{
+        return runtime.FuncForPC(reflect.ValueOf(i).Pointer()).Name()
+}</span>
+
+func newStateConfig(state plinko.State, opts ...plinko.StateOption) plinko.StateConfig <span class="cov8" title="1">{
+        c := plinko.StateConfig{
+                Name: string(state),
+        }
+
+        for _, opt := range opts </span><span class="cov0" title="0">{
+                opt(&amp;c)
+        }</span>
+
+        <span class="cov8" title="1">return c</span>
+}
+</pre>
+		
+		<pre class="file" id="file7" style="display: none">/**
+ * This source code is licensed under the MIT license found in the
+ * LICENSE file in the root directory of this source tree.
+ */
+package runtime
+
+import (
+        "context"
+        "fmt"
+        "time"
+
+        "github.com/raishey/plinko"
+        "github.com/raishey/plinko/internal/sideeffects"
+)
+
+func (psm plinkoStateMachine) EnumerateActiveTriggers(payload plinko.Payload) ([]plinko.Trigger, error) <span class="cov8" title="1">{
+        state := payload.GetState()
+        sd2 := (*psm.pd.States)[state]
+
+        if sd2 == nil </span><span class="cov8" title="1">{
+                return nil, plinko.CreatePlinkoStateError(state, fmt.Sprintf("State %s not found in state machine definition", state))
+        }</span>
+
+        <span class="cov8" title="1">keys := make([]plinko.Trigger, 0, len(sd2.Triggers))
+        for k := range sd2.Triggers </span><span class="cov8" title="1">{
+                keys = append(keys, k)
+        }</span>
+
+        <span class="cov8" title="1">return keys, nil</span>
+
+}
+
+func (psm plinkoStateMachine) CanFire(ctx context.Context, payload plinko.Payload, trigger plinko.Trigger) error <span class="cov8" title="1">{
+        state := payload.GetState()
+        sd2 := (*psm.pd.States)[state]
+
+        if sd2 == nil </span><span class="cov8" title="1">{
+                return plinko.CreatePlinkoStateError(state, fmt.Sprintf("State '%s' not defined", state))
+        }</span>
+
+        <span class="cov8" title="1">triggerData := sd2.Triggers[trigger]
+        if triggerData == nil </span><span class="cov8" title="1">{
+                return plinko.CreatePlinkoTriggerError(trigger, fmt.Sprintf("Triggers '%s' not defined for state '%s'", trigger, state))
+        }</span>
+
+        <span class="cov8" title="1">if triggerData.Predicate != nil </span><span class="cov8" title="1">{
+                return triggerData.Predicate(ctx, payload, sideeffects.TransitionDef{
+                        Destination: triggerData.DestinationState,
+                        Source:      state,
+                        Trigger:     triggerData.Name,
+                })
+        }</span>
+
+        <span class="cov8" title="1">return nil</span>
+}
+
+func (psm plinkoStateMachine) Fire(ctx context.Context, payload plinko.Payload, trigger plinko.Trigger) (plinko.Payload, error) <span class="cov8" title="1">{
+        start := time.Now()
+        state := payload.GetState()
+        sd2 := (*psm.pd.States)[state]
+
+        if sd2 == nil </span><span class="cov8" title="1">{
+                return payload, plinko.CreatePlinkoStateError(state, fmt.Sprintf("State not found in definition of states: %s", state))
+        }</span>
+
+        <span class="cov8" title="1">triggerData := sd2.Triggers[trigger]
+
+        if triggerData == nil </span><span class="cov8" title="1">{
+                return payload, plinko.CreatePlinkoTriggerError(trigger, fmt.Sprintf("Trigger '%s' not found in definition for state: %s", trigger, state))
+        }</span>
+
+        <span class="cov8" title="1">destinationState := (*psm.pd.States)[triggerData.DestinationState]
+
+        td := &amp;sideeffects.TransitionDef{
+                Source:      state,
+                Destination: destinationState.State,
+                Trigger:     trigger,
+        }
+
+        if triggerData.Predicate != nil </span><span class="cov8" title="1">{
+                if err := triggerData.Predicate(ctx, payload, td); err != nil </span><span class="cov8" title="1">{
+                        return payload, plinko.CreatePlinkoTriggerError(trigger, fmt.Sprintf("Conditional Trigger '%s' conditions not met for state: %s", trigger, state))
+                }</span>
+        }
+
+        <span class="cov8" title="1">elapsed := time.Since(start).Milliseconds()
+        sideeffects.Dispatch(ctx, plinko.BeforeTransition, psm.pd.SideEffects, payload, td, elapsed)
+
+        payload, err := sd2.Callbacks.ExecuteExitChain(ctx, payload, td)
+
+        if err != nil </span><span class="cov8" title="1">{
+                elapsed := time.Since(start).Milliseconds()
+                payload, td, errSub := sd2.Callbacks.ExecuteErrorChain(ctx, payload, td, err, elapsed)
+
+                if errSub != nil </span><span class="cov8" title="1">{
+                        // this ensures that the error condition is trapped and not overridden to the caller of the trigger function
+                        err = errSub
+                }</span>
+                <span class="cov8" title="1">elapsed = time.Since(start).Milliseconds()
+                sideeffects.Dispatch(ctx, plinko.BetweenStates, psm.pd.SideEffects, payload, td, elapsed)
+                return payload, err</span>
+        }
+
+        <span class="cov8" title="1">elapsed = time.Since(start).Milliseconds()
+        sideeffects.Dispatch(ctx, plinko.BetweenStates, psm.pd.SideEffects, payload, td, elapsed)
+
+        payload, err = destinationState.Callbacks.ExecuteEntryChain(ctx, payload, td)
+        if err != nil </span><span class="cov8" title="1">{
+                var errSub error
+
+                elapsed := time.Since(start).Milliseconds()
+                payload, _, errSub := destinationState.Callbacks.ExecuteErrorChain(ctx, payload, td, err, elapsed)
+
+                if errSub != nil </span><span class="cov8" title="1">{
+                        err = errSub
+                }</span>
+
+                <span class="cov8" title="1">return payload, err</span>
+        }
+
+        <span class="cov8" title="1">elapsed = time.Since(start).Milliseconds()
+        sideeffects.Dispatch(ctx, plinko.AfterTransition, psm.pd.SideEffects, payload, td, elapsed)
+
+        return payload, nil</span>
+}
+</pre>
+		
+		<pre class="file" id="file8" style="display: none">/*
+- This source code is licensed under the MIT license found in the
+- LICENSE file in the root directory of this source tree.
+*/
+package sideeffects
+
+import (
+        "context"
+
+        "github.com/raishey/plinko"
+)
+
+// AllowAllSideEffects is a convenience constant for registering a global
+const AllowAllSideEffects = plinko.AllowBeforeTransition | plinko.AllowAfterTransition | plinko.AllowBetweenStates
+
+// SideEffectDefinition holds the callback and filtering characteristics describing when the sideeffect is signaled.
+type SideEffectDefinition struct {
+        SideEffect plinko.SideEffect
+        Filter     plinko.SideEffectFilter
+}
+
+func getFilterDefinition(stateAction plinko.StateAction) plinko.SideEffectFilter <span class="cov8" title="1">{
+
+        switch stateAction </span>{
+        case plinko.BeforeTransition:<span class="cov8" title="1">
+                return plinko.AllowBeforeTransition</span>
+        case plinko.BetweenStates:<span class="cov8" title="1">
+                return plinko.AllowBetweenStates</span>
+        case plinko.AfterTransition:<span class="cov8" title="1">
+                return plinko.AllowAfterTransition</span>
+        }
+
+        <span class="cov8" title="1">return 0</span>
+}
+
+// TransitionDef is used to notify the registered function of a transition occurring
+type TransitionDef struct {
+        Source      plinko.State
+        Destination plinko.State
+        Trigger     plinko.Trigger
+}
+
+// GetSource returns the Source / Starting state
+func (td TransitionDef) GetSource() plinko.State <span class="cov8" title="1">{
+        return td.Source
+}</span>
+
+// GetDestination returns the Destination State that's part of the process being executed.
+func (td TransitionDef) GetDestination() plinko.State <span class="cov8" title="1">{
+        return td.Destination
+}</span>
+
+// SetDestination ...
+// sets the destination state, this method is only exposed when ModifiableTransitionInfo
+// is referenced.
+func (td *TransitionDef) SetDestination(state plinko.State) <span class="cov8" title="1">{
+        td.Destination = state
+}</span>
+
+// GetTrigger returns the Trigger used to launch the transition
+func (td TransitionDef) GetTrigger() plinko.Trigger <span class="cov8" title="1">{
+        return td.Trigger
+}</span>
+
+// Dispatch is responsible for executing a set of side effect definitions when called upon.  It is sensitive to the definition
+//
+//        in terms of what is called.
+func Dispatch(ctx context.Context, stateAction plinko.StateAction, sideEffects []SideEffectDefinition, payload plinko.Payload, transitionInfo plinko.TransitionInfo, elapsedMilliseconds int64) int <span class="cov8" title="1">{
+        iCount := 0
+        for _, sideEffectDefinition := range sideEffects </span><span class="cov8" title="1">{
+                if sideEffectDefinition.Filter&amp;getFilterDefinition(stateAction) &gt; 0 </span><span class="cov8" title="1">{
+
+                        sideEffectDefinition.SideEffect(ctx, stateAction, payload, transitionInfo, elapsedMilliseconds)
+                        iCount++
+                }</span>
+        }
+        <span class="cov8" title="1">return iCount</span>
+}
+</pre>
+		
+		</div>
+	</body>
+	<script>
+	(function() {
+		var files = document.getElementById('files');
+		var visible;
+		files.addEventListener('change', onChange, false);
+		function select(part) {
+			if (visible)
+				visible.style.display = 'none';
+			visible = document.getElementById(part);
+			if (!visible)
+				return;
+			files.value = part;
+			visible.style.display = 'block';
+			location.hash = part;
+		}
+		function onChange() {
+			select(files.value);
+			window.scrollTo(0, 0);
+		}
+		if (location.hash != "") {
+			select(location.hash.substr(1));
+		}
+		if (!visible) {
+			select("file0");
+		}
+	})();
+	</script>
+</html>
